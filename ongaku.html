@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>フォルダ音楽ランダム再生プレイヤー（確実版）</title>
+    <style>
+        body {font-family: sans-serif; text-align: center; background:#111; color:#fff; padding:50px;}
+        button {padding:15px 30px; font-size:18px; background:#1db954; color:white; border:none; border-radius:50px; cursor:pointer;}
+        button:hover {background:#1ed760;}
+        #status {margin:30px; font-size:20px;}
+        #playlist {margin:30px auto; max-width:600px; text-align:left;}
+        .track {padding:10px; background:rgba(255,255,255,0.1); margin:5px; border-radius:8px; cursor:pointer;}
+        .track.playing {background:#1db954; font-weight:bold;}
+        audio {width:90%; max-width:600px; margin:20px;}
+    </style>
+</head>
+<body>
+    <h1>フォルダ内音楽ランダム再生プレイヤー</h1>
+    
+    <p>↓ 下のボタンを押して、音楽が入っているフォルダを1つ選んでください</p>
+    
+    <button id="selectFolder">フォルダを選択して再生開始！</button>
+    
+    <div id="status">まだフォルダが選択されていません</div>
+    
+    <audio id="audio" controls></audio>
+    <div id="info"></div>
+    
+    <button id="nextBtn" style="display:none;">次へ</button>
+    <button id="shuffleBtn" style="display:none;">シャッフルON</button>
+    
+    <div id="playlist"></div>
+
+<script>
+    const audio = document.getElementById('audio');
+    const status = document.getElementById('status');
+    const info = document.getElementById('info');
+    const playlist = document.getElementById('playlist');
+    const nextBtn = document.getElementById('nextBtn');
+    const shuffleBtn = document.getElementById('shuffleBtn');
+
+    let tracks = [];
+    let current = 0;
+    let shuffle = true;
+
+    // ここが大事！ボタンクリックでしかダイアログを出さない
+    document.getElementById('selectFolder').addEventListener('click', () => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.webkitdirectory = true;  // Chrome/Edge
+        input.directory = true;        // Firefox
+        input.multiple = true;
+
+        input.onchange = e => {
+            const files = Array.from(e.target.files);
+            const musicFiles = files.filter(f => {
+                const ext = f.name.toLowerCase();
+                return ext.endsWith('.mp3') || ext.endsWith('.wav') || ext.endsWith('.ogg') ||
+                       ext.endsWith('.m4a') || ext.endsWith('.flac') || ext.endsWith('.aac');
+            });
+
+            if (musicFiles.length === 0) {
+                status.textContent = 'このフォルダに音楽ファイルが見つかりませんでした…';
+                return;
+            }
+
+            tracks = musicFiles.map(file => ({
+                name: file.name.replace(/\.[^.]+$/, ''),
+                url: URL.createObjectURL(file)
+            }));
+
+            status.textContent = `読み込み完了！ ${tracks.length}曲発見！`;
+            document.getElementById('selectFolder').style.display = 'none';
+            nextBtn.style.display = 'inline-block';
+            shuffleBtn.style.display = 'inline-block';
+
+            buildPlaylist();
+            playRandom();
+        };
+
+        input.click();  // ここはボタン押した直後なので確実に動く！
+    });
+
+    function buildPlaylist() {
+        playlist.innerHTML = '<h3>再生リスト（クリックで選べます）</h3>';
+        tracks.forEach((t, i) => {
+            const div = document.createElement('div');
+            div.className = 'track';
+            div.textContent = t.name;
+            div.onclick = () => playIndex(i);
+            playlist.appendChild(div);
+        });
+    }
+
+    function playIndex(i) {
+        current = i;
+        audio.src = tracks[i].url;
+        audio.play();
+        info.textContent = '再生中: ' + tracks[i].name;
+        updateCurrent();
+    }
+
+    function playRandom() {
+        let next;
+        if (shuffle) {
+            do { next = Math.floor(Math.random() * tracks.length); }
+            while (tracks.length > 1 && next === current);
+        } else {
+            next = (current + 1) % tracks.length;
+        }
+        playIndex(next);
+    }
+
+    function updateCurrent() {
+        document.querySelectorAll('.track').forEach((el, i) => {
+            el.classList.toggle('playing', i === current);
+        });
+    }
+
+    nextBtn.onclick = playRandom;
+    shuffleBtn.onclick = () => {
+        shuffle = !shuffle;
+        shuffleBtn.textContent = shuffle ? 'シャッフルON' : '順番再生';
+    };
+
+    audio.onended = playRandom;
+</script>
+</body>
+</html>
